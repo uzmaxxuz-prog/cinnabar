@@ -8,11 +8,16 @@ struct ChunkOrigin { value: vec4<i32>, stream_bases: vec4<u32> }
 struct AnimationClockGpu { tick: u32, partial_tick: f32, reserved_a: u32, reserved_b: u32 }
 
 @if(!PACKED_TERRAIN)
-@group(0) @binding(2) var<storage, read> chunk_origins_data: array<ChunkOrigin>;
+@group(0) @binding(2) var<storage, read> chunk_origins_data: array<vec4<u32>>;
 
 // Reads the same typed record from either terrain layout.
 fn chunk_origins(index: u32) -> ChunkOrigin {
-    @if(!PACKED_TERRAIN) return chunk_origins_data[index];
+    @if(!PACKED_TERRAIN) {
+        // Keep the 32-byte upload ABI. On PowerVR the vertex path read stream bases
+        // in place of coordinates when loading the whole storage-array struct.
+        let base = index * 2u;
+        return ChunkOrigin(bitcast<vec4<i32>>(chunk_origins_data[base]), chunk_origins_data[base + 1u]);
+    }
     @if(PACKED_TERRAIN) {
         if (index >= chunk_origins_length()) { var empty: ChunkOrigin; return empty; }
         let base = index * 8u;
@@ -22,7 +27,7 @@ fn chunk_origins(index: u32) -> ChunkOrigin {
 
 // Returns the record count without including adjacent packed tables.
 fn chunk_origins_length() -> u32 {
-    @if(!PACKED_TERRAIN) return arrayLength(&chunk_origins_data);
+    @if(!PACKED_TERRAIN) return arrayLength(&chunk_origins_data) / 2u;
     @if(PACKED_TERRAIN) return terrain_length(2u) / 8u;
 }
 @if(!PACKED_TERRAIN)
