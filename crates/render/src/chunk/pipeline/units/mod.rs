@@ -189,6 +189,9 @@ fn configure_support(
         direct_draws_required(&info),
     );
     pipeline.unit_supported = supported(mode, &device.limits());
+    // DIAG (#57 terrain tears): force the per-section fallback draw so the unit page path is not
+    // used at all. Diagnostic build only; never merge.
+    pipeline.unit_supported = false;
 }
 
 /// A single additional vertex storage binding, with no vertex buffer or indirect arguments.
