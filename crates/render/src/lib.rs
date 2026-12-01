@@ -117,6 +117,9 @@ mod shader_safety;
 #[cfg(test)]
 #[path = "shader_safety/spirv_tests.rs"]
 mod shader_spirv_tests;
+#[cfg(test)]
+#[path = "shader_safety/gles_texture_units_tests.rs"]
+mod shader_gles_texture_units_tests;
 pub use self::shaderpack::atlas::{ShaderpackAtlas, ShaderpackAtlasPlugin};
 pub use self::shaderpack::geometry::{
     BlockEntityIdFn, CONSTANT_VERTEX_BUFFER, DEFAULT_GEOMETRY_BUDGET_BYTES,
