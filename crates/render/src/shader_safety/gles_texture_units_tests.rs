@@ -18,6 +18,7 @@ type Unit = (String, Option<String>);
 
 #[test]
 fn terrain_stages_fit_powervr_gles_texture_units() {
+    let mut over = Vec::new();
     for (name, source) in [
         ("cube", include_str!("../chunk.wesl")),
         ("model", include_str!("../model.wesl")),
@@ -31,6 +32,7 @@ fn terrain_stages_fit_powervr_gles_texture_units() {
             &["ALPHA_TO_COVERAGE"][..],
             &["ENHANCED"][..],
             &["ENHANCED", "ALPHA_TO_COVERAGE"][..],
+            &["PACKED_TERRAIN", "TERRAIN_UNITS"][..],
         ] {
             let source = crate::shader_source::composed(source, definitions);
             let module = naga::front::wgsl::parse_str(&source).unwrap();
@@ -38,16 +40,25 @@ fn terrain_stages_fit_powervr_gles_texture_units() {
             for entry in &module.entry_points {
                 let units = gles_texture_units(&module, &entry.function);
                 sampled |= !units.is_empty();
-                assert!(
-                    units.len() <= POWERVR_TEXTURE_UNITS,
-                    "{name} {definitions:?} {}: {} GLES texture units {units:?}",
-                    entry.name,
-                    units.len()
-                );
+                if units.len() > POWERVR_TEXTURE_UNITS {
+                    over.push(format!(
+                        "{name} {definitions:?} {}: {} units {units:?}",
+                        entry.name,
+                        units.len()
+                    ));
+                }
             }
-            assert!(sampled, "{name} {definitions:?}: terrain textures must be counted");
+            assert!(
+                sampled,
+                "{name} {definitions:?}: terrain textures must be counted"
+            );
         }
     }
+    assert!(
+        over.is_empty(),
+        "over {POWERVR_TEXTURE_UNITS} GLES texture units:\n{}",
+        over.join("\n")
+    );
 }
 
 /// The sampler-less query must count even when the same texture is also sampled.
@@ -66,17 +77,30 @@ fn texture_queries_take_their_own_gles_unit() {
     assert_eq!(units.len(), 2, "{units:?}");
 }
 
-/// Tint's combined samplers for one stage, following every function the entry point calls.
+/// Globals that a call passes as each argument; `None` for values that name no global.
+type Arguments = Vec<Option<naga::Handle<naga::GlobalVariable>>>;
+
+/// Tint's combined samplers for one stage, following every call with the bindings it passes.
 fn gles_texture_units(module: &naga::Module, entry: &naga::Function) -> BTreeSet<Unit> {
-    let mut pending = vec![entry];
+    let mut pending = vec![(entry, Arguments::new())];
     let mut visited = HashSet::new();
     let mut units = BTreeSet::new();
-    while let Some(function) = pending.pop() {
-        let global = |expression: naga::Handle<naga::Expression>| match function.expressions
-            [expression]
-        {
-            naga::Expression::GlobalVariable(handle) => handle,
-            ref other => panic!("texture or sampler from {other:?}; resolve it before counting"),
+    while let Some((function, arguments)) = pending.pop() {
+        let resolve =
+            |expression: naga::Handle<naga::Expression>| match function.expressions[expression] {
+                naga::Expression::GlobalVariable(handle) => Some(handle),
+                naga::Expression::FunctionArgument(index) => {
+                    arguments.get(index as usize).copied().flatten()
+                }
+                _ => None,
+            };
+        let global = |expression| {
+            resolve(expression).unwrap_or_else(|| {
+                panic!(
+                    "texture or sampler from {:?}; resolve it before counting",
+                    function.expressions[expression]
+                )
+            })
         };
         for (_, expression) in function.expressions.iter() {
             match *expression {
@@ -96,37 +120,51 @@ fn gles_texture_units(module: &naga::Module, entry: &naga::Function) -> BTreeSet
                 _ => {}
             }
         }
-        let mut callees = Vec::new();
-        calls(&function.body, &mut callees);
-        for callee in callees {
-            if visited.insert(callee) {
-                pending.push(&module.functions[callee]);
+        let mut sites = Vec::new();
+        calls(&function.body, &mut sites);
+        for (callee, call_arguments) in sites {
+            let passed: Arguments = call_arguments
+                .iter()
+                .map(|&argument| resolve(argument))
+                .collect();
+            if visited.insert((callee, passed.clone())) {
+                pending.push((&module.functions[callee], passed));
             }
         }
     }
     units
 }
 
+/// A called function and its argument expressions.
+type CallSite<'a> = (
+    naga::Handle<naga::Function>,
+    &'a [naga::Handle<naga::Expression>],
+);
+
 /// Collects calls from every nested block, including branches a definition leaves in place.
-fn calls(block: &naga::Block, callees: &mut Vec<naga::Handle<naga::Function>>) {
+fn calls<'a>(block: &'a naga::Block, sites: &mut Vec<CallSite<'a>>) {
     for statement in block.iter() {
         match statement {
-            naga::Statement::Call { function, .. } => callees.push(*function),
-            naga::Statement::Block(inner) => calls(inner, callees),
+            naga::Statement::Call {
+                function,
+                arguments,
+                ..
+            } => sites.push((*function, arguments.as_slice())),
+            naga::Statement::Block(inner) => calls(inner, sites),
             naga::Statement::If { accept, reject, .. } => {
-                calls(accept, callees);
-                calls(reject, callees);
+                calls(accept, sites);
+                calls(reject, sites);
             }
             naga::Statement::Switch { cases, .. } => {
                 for case in cases {
-                    calls(&case.body, callees);
+                    calls(&case.body, sites);
                 }
             }
             naga::Statement::Loop {
                 body, continuing, ..
             } => {
-                calls(body, callees);
-                calls(continuing, callees);
+                calls(body, sites);
+                calls(continuing, sites);
             }
             _ => {}
         }

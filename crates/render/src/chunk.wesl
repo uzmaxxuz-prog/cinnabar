@@ -536,30 +536,32 @@ fn sample_texture_ref(
     @if(ENHANCED)
     return textureSampleGrad(block_textures_page_4, block_sampler, texture_cube_uv(texture_ref, uv), layer, uv_dx * scale, uv_dy * scale);
     // Mips and animation frames interpolate the original encoded texture bytes.
+    // The leaf sampler differs from block_sampler only by clamping, so fract() keeps the
+    // repeat while every page needs one GLES texture unit fewer (PowerVR allows 13).
     @if(!ENHANCED)
     if (page == 0u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(native_leaf_textures_page_0, block_sampler, texture_cube_uv(texture_ref, uv), layer, uv_dx * scale, uv_dy * scale);
+        return textureSampleGrad(native_leaf_textures_page_0, native_leaf_sampler, fract(texture_cube_uv(texture_ref, uv)), layer, uv_dx * scale, uv_dy * scale);
     }
     @if(!ENHANCED)
     if (page == 1u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(native_leaf_textures_page_1, block_sampler, texture_cube_uv(texture_ref, uv), layer, uv_dx * scale, uv_dy * scale);
+        return textureSampleGrad(native_leaf_textures_page_1, native_leaf_sampler, fract(texture_cube_uv(texture_ref, uv)), layer, uv_dx * scale, uv_dy * scale);
     }
     @if(!ENHANCED)
     if (page == 2u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(native_leaf_textures_page_2, block_sampler, texture_cube_uv(texture_ref, uv), layer, uv_dx * scale, uv_dy * scale);
+        return textureSampleGrad(native_leaf_textures_page_2, native_leaf_sampler, fract(texture_cube_uv(texture_ref, uv)), layer, uv_dx * scale, uv_dy * scale);
     }
     @if(!ENHANCED)
     if (page == 3u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(native_leaf_textures_page_3, block_sampler, texture_cube_uv(texture_ref, uv), layer, uv_dx * scale, uv_dy * scale);
+        return textureSampleGrad(native_leaf_textures_page_3, native_leaf_sampler, fract(texture_cube_uv(texture_ref, uv)), layer, uv_dx * scale, uv_dy * scale);
     }
     @if(!ENHANCED)
     let scale = texture_gradient_scale(texture_ref);
     @if(!ENHANCED)
-    return textureSampleGrad(native_leaf_textures_page_4, block_sampler, texture_cube_uv(texture_ref, uv), layer, uv_dx * scale, uv_dy * scale);
+    return textureSampleGrad(native_leaf_textures_page_4, native_leaf_sampler, fract(texture_cube_uv(texture_ref, uv)), layer, uv_dx * scale, uv_dy * scale);
 }
 
 fn sample_material_texture_ref(

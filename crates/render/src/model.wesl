@@ -1,6 +1,6 @@
 import render::chunk_bindings::{
     view, chunk_origins, block_textures_page_0, block_textures_page_1, block_textures_page_2,
-    block_textures_page_3, block_textures_page_4, block_sampler, terrain_gamma_page_0,
+    block_textures_page_3, block_textures_page_4, terrain_gamma_page_0,
     terrain_gamma_page_1, terrain_gamma_page_2, terrain_gamma_page_3, terrain_gamma_page_4,
     model_sampler, animations, animation_frames,
     clock, model_templates, model_templates_length, geometry_streams, atmosphere,
@@ -570,7 +570,8 @@ fn sample_ref(texture_ref: u32, uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> 
     return textureSampleGrad(terrain_gamma_page_4, model_sampler, texture_model_uv(texture_ref, uv), layer, dx * scale, dy * scale);
 }
 
-// Bamboo's atlas rectangle includes replicated border texels. Other model UVs retain their addressing.
+// Bamboo's atlas rectangle includes replicated border texels. Other model UVs retain their addressing:
+// fract() repeats through the clamped nearest sampler, so PowerVR GLES needs no third unit per page.
 fn sample_model_ref(in: VertexOutput, texture_ref: u32, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     if ((in.visibility.x & MODEL_BOUNDED_TILE) != 0u) {
         return sample_ref(texture_ref, in.uv, dx, dy);
@@ -580,51 +581,51 @@ fn sample_model_ref(in: VertexOutput, texture_ref: u32, dx: vec2<f32>, dy: vec2<
     @if(ENHANCED)
     if (page == 0u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(block_textures_page_0, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+        return textureSampleGrad(block_textures_page_0, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     }
     @if(ENHANCED)
     if (page == 1u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(block_textures_page_1, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+        return textureSampleGrad(block_textures_page_1, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     }
     @if(ENHANCED)
     if (page == 2u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(block_textures_page_2, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+        return textureSampleGrad(block_textures_page_2, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     }
     @if(ENHANCED)
     if (page == 3u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(block_textures_page_3, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+        return textureSampleGrad(block_textures_page_3, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     }
     @if(ENHANCED)
     let scale = texture_gradient_scale(texture_ref);
     @if(ENHANCED)
-    return textureSampleGrad(block_textures_page_4, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+    return textureSampleGrad(block_textures_page_4, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     @if(!ENHANCED)
     if (page == 0u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(terrain_gamma_page_0, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+        return textureSampleGrad(terrain_gamma_page_0, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     }
     @if(!ENHANCED)
     if (page == 1u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(terrain_gamma_page_1, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+        return textureSampleGrad(terrain_gamma_page_1, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     }
     @if(!ENHANCED)
     if (page == 2u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(terrain_gamma_page_2, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+        return textureSampleGrad(terrain_gamma_page_2, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     }
     @if(!ENHANCED)
     if (page == 3u) {
         let scale = texture_gradient_scale(texture_ref);
-        return textureSampleGrad(terrain_gamma_page_3, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+        return textureSampleGrad(terrain_gamma_page_3, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
     }
     @if(!ENHANCED)
     let scale = texture_gradient_scale(texture_ref);
     @if(!ENHANCED)
-    return textureSampleGrad(terrain_gamma_page_4, block_sampler, texture_model_uv(texture_ref, in.uv), layer, dx * scale, dy * scale);
+    return textureSampleGrad(terrain_gamma_page_4, model_sampler, fract(texture_model_uv(texture_ref, in.uv)), layer, dx * scale, dy * scale);
 }
 
 // Coverage shares the authored UV rectangle and gradients for the source image with color.
