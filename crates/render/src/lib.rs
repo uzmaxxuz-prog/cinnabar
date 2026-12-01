@@ -113,6 +113,9 @@ mod scene_target;
 mod queue_writes;
 mod screen_overlay_render;
 mod shader_asset;
+#[cfg(test)]
+#[path = "shader_safety/gles_texture_units_tests.rs"]
+mod shader_gles_texture_units_tests;
 mod shader_safety;
 #[cfg(test)]
 #[path = "shader_safety/spirv_tests.rs"]
