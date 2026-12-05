@@ -741,10 +741,11 @@ fn fragment(
     @builtin(front_facing) front_facing: bool,
 ) -> @location(0) vec4<f32> {
     let in = unpack_stage(stage);
-    if (in.visibility.x == 0u) { discard; }
-    if (!front_facing && in.visibility.y == 0u) { discard; }
+    // Derivatives come first: after a non-uniform discard, browsers reject them.
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
+    if (in.visibility.x == 0u) { discard; }
+    if (!front_facing && in.visibility.y == 0u) { discard; }
     // Both views already hold the working colour space, so frames blend before the alpha test.
     var sampled = sample_model_ref(in, in.current_texture, dx, dy);
     if (in.frame_blend > 0.0) {

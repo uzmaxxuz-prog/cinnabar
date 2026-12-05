@@ -31,7 +31,15 @@ pub fn run(
     audio: Option<client_audio::audio::SoundBank>,
     output: client_audio::named_audio::AudioDevice,
 ) -> anyhow::Result<Host> {
-    run_with_observer(startup, canvas, identity, Box::new(move || input().into()), audio, output, None)
+    run_with_observer(
+        startup,
+        canvas,
+        identity,
+        Box::new(move || input().into()),
+        audio,
+        output,
+        None,
+    )
 }
 
 /// Starts the renderer and notifies `observer` once the GPU device initializes or fails validation.
@@ -132,6 +140,7 @@ impl Jobs {
             |jobs, now| jobs.world.run_one(now),
             |jobs, _| jobs.images.run_one(),
             |_, _| client_world::browser_jobs::run_one(),
+            |_, _| actor_animation::run_browser_job(),
             |jobs, _| jobs.ui.run_one(),
             |_, _| render::browser_jobs::run_one(),
             |_, _| client_runtime::browser_jobs::run_one(),

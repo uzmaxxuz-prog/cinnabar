@@ -54,6 +54,10 @@ fn assert_explicit_fragment_samples(source: &str, entry_name: &str) {
         }
     }
     assert!(samples > 0, "the fragment's sampling contract is exercised");
+    assert_gradients_before_rejection(function, entry_name);
+}
+
+fn assert_gradients_before_rejection(function: &naga::Function, entry_name: &str) {
     let mut branched = false;
     let mut derivatives = 0;
     for statement in function.body.iter() {
@@ -110,6 +114,30 @@ fn divergent_fragments_keep_explicit_gradients_before_rejection() {
     ] {
         assert_explicit_fragment_samples(&source, entry);
     }
+}
+
+/// Checks the fragment itself; terrain sampling already takes gradients through helpers.
+fn assert_terrain_fragment_gradients(raw: &str, name: &str) {
+    for definitions in [&[][..], &["TERRAIN_UNITS", "WEBGPU_COMPATIBILITY"][..]] {
+        let source = shader_source::standalone(raw, definitions);
+        let module = naga::front::wgsl::parse_str(&source).expect("terrain fragment parses");
+        let fragment = module
+            .entry_points
+            .iter()
+            .find(|entry| entry.stage == naga::ShaderStage::Fragment && entry.name == name)
+            .expect("terrain fragment entry point");
+        assert_gradients_before_rejection(&fragment.function, name);
+    }
+}
+
+#[test]
+fn model_fragment_gradients_before_discard() {
+    assert_terrain_fragment_gradients(include_str!("../../src/model.wesl"), "fragment");
+}
+
+#[test]
+fn liquid_depth_fragment_gradients_before_discard() {
+    assert_terrain_fragment_gradients(include_str!("../../src/liquid.wesl"), "fragment_depth");
 }
 
 /// Lists calls that pass a function's own matrix parameter on to another function.
