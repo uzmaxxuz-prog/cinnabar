@@ -11,8 +11,9 @@ pub(crate) const CHUNK_SAMPLER_COUNT: u32 = 2;
 pub(crate) const CHUNK_SAMPLED_TEXTURE_BINDINGS: u32 =
     (assets::MAX_TEXTURE_PAGES + NATIVE_LEAF_TEXTURE_BINDINGS.len()) as u32;
 
-// Admitted source sizes are powers of two up to MAX_TILE_SIZE. Four bits store
-// log2(size) + 1; zero means the physical page size. Grid occupies five more bits.
+// Admitted source sizes are powers of two no larger than their page. Four bits store
+// log2(page size / size), so zero is the physical page size and shaders never query the page.
+// Grid occupies five more bits.
 // They sit below the page field, which a reference's own width separates.
 const TEXTURE_SIZE_BITS: u32 = 4;
 const TEXTURE_WIDTH_SHIFT: u32 = assets::TEXTURE_LAYER_MASK.count_ones();
@@ -21,24 +22,21 @@ const TEXTURE_GRID_SHIFT: u32 = TEXTURE_HEIGHT_SHIFT + TEXTURE_SIZE_BITS;
 const TEXTURE_SIZE_EXPONENT_MASK: u32 = (1 << TEXTURE_SIZE_BITS) - 1;
 const _: () = assert!(assets::MAX_TILE_SIZE.ilog2() < TEXTURE_SIZE_EXPONENT_MASK);
 
-/// Encodes admitted power-of-two dimensions above the shared page and layer fields.
+/// Encodes each admitted power-of-two axis as its scale below the page, above the page and
+/// layer fields.
 pub(crate) fn gpu_texture_ref(
     reference: assets::TextureRef,
     dimensions: [u32; 2],
     page_size: u32,
 ) -> u32 {
-    if dimensions == [page_size; 2] {
-        reference.raw()
-    } else {
-        debug_assert!(
-            dimensions
+    debug_assert!(
+        page_size.is_power_of_two()
+            && dimensions
                 .iter()
-                .all(|size| size.is_power_of_two() && *size <= assets::MAX_TILE_SIZE)
-        );
-        reference.raw()
-            | ((dimensions[0].ilog2() + 1) << TEXTURE_WIDTH_SHIFT)
-            | ((dimensions[1].ilog2() + 1) << TEXTURE_HEIGHT_SHIFT)
-    }
+                .all(|size| size.is_power_of_two() && *size <= page_size)
+    );
+    let shift = dimensions.map(|size| page_size.ilog2().saturating_sub(size.ilog2()));
+    reference.raw() | (shift[0] << TEXTURE_WIDTH_SHIFT) | (shift[1] << TEXTURE_HEIGHT_SHIFT)
 }
 
 /// Adds the terrain entry's UV-grid exponent without changing dimensions, page or layer.
